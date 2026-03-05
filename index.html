@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Avataro kūrimo procesas</title>
+
+  <!-- 
+    INSTRUKCIJOS (greičiausias variantas – viskas viename aplanke):
+    1) Išsaugok šį failą kaip index.html (tame pačiame aplanke, kur tavo media).
+    2) Šalia index.html turi būti šie failai (tiksliai taip pavadinti):
+
+      - avatar_hero.jpg          (hero fonas; jei neturi, gali naudoti avatar_choice_4.png ir pakeisti kode)
+      - avatar_final.png         (galutinis avataras procese; gali būti kopija iš avatar_choice_4.png)
+      - voice.mp3                (ElevenLabs įrašas)
+      - avatar.mp4               (HeyGen video)
+      - avatar_choice_1.png
+      - avatar_choice_2.png
+      - avatar_choice_3.png
+      - avatar_choice_4.png      (FINAL pasirinkimas)
+
+    3) Atidaryk index.html naršyklėje arba per Cursor (Open Folder).
+  -->
+
+  <style>
+    :root {
+      --bg-color: #0a0a0a;
+      --surface-color: #1a1a1a;
+      --surface-hover: #2a2a2a;
+      --text-main: #f0f0f0;
+      --text-muted: #999999;
+      --accent: #d4af37;
+      --accent-hover: #f1c40f;
+      --border-radius: 8px;
+      --transition: all 0.3s ease;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    a { text-decoration: none; color: inherit; }
+
+    .placeholder-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: #222;
+      border: 2px dashed #444;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      text-align: center;
+      padding: 2rem;
+      border-radius: var(--border-radius);
+      width: 100%;
+      height: 100%;
+      min-height: 200px;
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+    }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    .btn {
+      display: inline-block;
+      background-color: var(--accent);
+      color: #000;
+      padding: 12px 24px;
+      font-weight: bold;
+      border: none;
+      border-radius: var(--border-radius);
+      cursor: pointer;
+      transition: var(--transition);
+      font-size: 1rem;
+    }
+    .btn:hover { background-color: var(--accent-hover); transform: scale(1.05); }
+
+    .btn-outline {
+      background-color: transparent;
+      border: 2px solid var(--accent);
+      color: var(--accent);
+    }
+    .btn-outline:hover { background-color: var(--accent); color: #000; }
+
+    section {
+      padding: 80px 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    h2 {
+      font-size: 2.5rem;
+      margin-bottom: 2rem;
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      border-bottom: 1px solid #333;
+      padding-bottom: 10px;
+    }
+
+    /* HERO */
+    #hero {
+      max-width: 100%;
+      padding: 0;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background-color: #000;
+    }
+
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.5;
+      z-index: 1;
+    }
+
+    .hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.8) 0%, rgba(0,0,0,0.3) 50%, rgba(10,10,10,1) 100%);
+      z-index: 2;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 3;
+      text-align: center;
+      max-width: 800px;
+      padding: 20px;
+    }
+
+    .hero-content h1 {
+      font-size: 4rem;
+      margin-bottom: 20px;
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      text-shadow: 2px 2px 10px rgba(0,0,0,0.8);
+    }
+
+    .hero-content p { font-size: 1.5rem; margin-bottom: 40px; color: #ddd; }
+
+    /* AVATAR VIDEO */
+    .video-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 40px;
+      align-items: center;
+    }
+
+    .video-player {
+      flex: 1;
+      min-width: 300px;
+      background: var(--surface-color);
+      border-radius: var(--border-radius);
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      position: relative;
+    }
+
+    .video-player video { width: 100%; display: block; }
+
+    .video-info { flex: 1; min-width: 300px; }
+
+    .info-card {
+      background: var(--surface-color);
+      padding: 30px;
+      border-radius: var(--border-radius);
+      border-left: 4px solid var(--accent);
+      margin-bottom: 20px;
+    }
+    .info-card h3 { margin-bottom: 10px; color: var(--accent); }
+
+    /* ACCORDION */
+    .accordion {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+
+    .accordion-item {
+      background: var(--surface-color);
+      border-radius: var(--border-radius);
+      overflow: hidden;
+      border: 1px solid #333;
+    }
+
+    .accordion-header {
+      padding: 20px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface-color);
+      transition: var(--transition);
+    }
+    .accordion-header:hover { background: var(--surface-hover); }
+
+    .accordion-header h4 {
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      background: var(--accent);
+      color: #000;
+      font-size: 0.8rem;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-weight: bold;
+    }
+
+    .accordion-content {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease-out;
+      background: #111;
+    }
+
+    .accordion-body {
+      padding: 20px;
+      border-top: 1px solid #333;
+      position: relative;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: #333;
+      border: none;
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 0.8rem;
+    }
+    .copy-btn:hover { background: var(--accent); color: #000; }
+
+    /* GALLERY */
+    .gallery-text { text-align: center; margin-bottom: 30px; color: var(--text-muted); }
+
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+    }
+
+    .gallery-item {
+      position: relative;
+      cursor: pointer;
+      border-radius: var(--border-radius);
+      overflow: hidden;
+      aspect-ratio: 1/1;
+      background: var(--surface-color);
+    }
+
+    .gallery-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: var(--transition);
+    }
+
+    .gallery-item:hover img { transform: scale(1.1); opacity: 0.7; }
+
+    .final-choice-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: var(--accent);
+      color: #000;
+      padding: 5px 10px;
+      font-weight: bold;
+      border-radius: var(--border-radius);
+      z-index: 2;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    .lightbox.active { opacity: 1; pointer-events: auto; }
+
+    .lightbox img {
+      max-width: 90%;
+      max-height: 90vh;
+      border: 2px solid var(--accent);
+      border-radius: var(--border-radius);
+    }
+
+    .lightbox-close {
+      position: absolute;
+      top: 20px;
+      right: 30px;
+      color: #fff;
+      font-size: 40px;
+      cursor: pointer;
+    }
+
+    /* TIMELINE */
+    .timeline-container { max-width: 800px; margin: 0 auto; text-align: center; }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: var(--surface-color);
+      border-radius: 3px;
+      margin-bottom: 30px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      position: absolute;
+      top: 0; left: 0;
+      height: 100%;
+      background: var(--accent);
+      width: 33.33%;
+      transition: width 0.4s ease;
+    }
+
+    .timeline-steps { position: relative; min-height: 400px; }
+
+    .timeline-step {
+      display: none;
+      animation: fadeIn 0.5s ease;
+      background: var(--surface-color);
+      padding: 30px;
+      border-radius: var(--border-radius);
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    }
+    .timeline-step.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .step-media {
+      height: 250px;
+      margin-bottom: 20px;
+      background: #111;
+      border-radius: var(--border-radius);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-media img, .step-media video {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+
+    .step-media audio { width: 90%; }
+
+    .step-info h3 { color: var(--accent); margin-bottom: 10px; }
+
+    .timeline-controls {
+      margin-top: 30px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .step-indicator { font-weight: bold; color: var(--text-muted); }
+
+    /* BEHIND THE SCENES */
+    .tools-list { list-style: none; max-width: 600px; margin: 0 auto; }
+
+    .tools-list li {
+      background: var(--surface-color);
+      margin-bottom: 15px;
+      padding: 20px;
+      border-radius: var(--border-radius);
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      transition: var(--transition);
+      border-left: 3px solid transparent;
+    }
+
+    .tools-list li:hover {
+      transform: translateX(10px);
+      border-left-color: var(--accent);
+      background: var(--surface-hover);
+    }
+
+    .tool-name { font-weight: bold; color: var(--accent); width: 150px; }
+
+    footer {
+      text-align: center;
+      padding: 40px 20px;
+      background: #050505;
+      color: var(--text-muted);
+      border-top: 1px solid #222;
+    }
+
+    @media (max-width: 768px) {
+      .hero-content h1 { font-size: 2.5rem; }
+      .hero-content p { font-size: 1.1rem; }
+      h2 { font-size: 2rem; }
+    }
+
+    /* >>> ADDED: clickable tema tekstui (paspaudus paleidžia mp3) */
+    #spokenText { cursor: pointer; user-select: none; }
+    #spokenText:hover { text-decoration: underline; }
+
+    /* >>> ADDED: Floating avatar + bubble + drag */
+    .floating-avatar{
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      width: 84px;
+      height: 84px;
+      border-radius: 999px;
+      border: 2px solid var(--accent);
+      background: rgba(10,10,10,0.75);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.6);
+      cursor: grab;
+      z-index: 9999;
+      display: grid;
+      place-items: center;
+      user-select: none;
+      touch-action: none; /* būtina drag telefonu */
+    }
+    .floating-avatar:active{ cursor: grabbing; }
+    .floating-avatar img{
+      width: 76px;
+      height: 76px;
+      border-radius: 999px;
+      object-fit: cover;
+      pointer-events: none;
+    }
+
+    .floating-bubble{
+      position: absolute;
+      right: 96px;
+      bottom: 0;
+      width: min(340px, calc(100vw - 150px));
+      background: #111;
+      border: 1px solid #333;
+      border-left: 4px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 12px 10px 12px;
+      color: var(--text-main);
+      box-shadow: 0 14px 40px rgba(0,0,0,0.65);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: 0.18s ease;
+    }
+    .floating-bubble.show{
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .bubble-close{
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      border: none;
+      background: transparent;
+      color: #aaa;
+      font-size: 22px;
+      cursor: pointer;
+    }
+    .bubble-close:hover{ color: #fff; }
+    .bubble-title{
+      font-size: 0.85rem;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 6px;
+      letter-spacing: 0.4px;
+    }
+    .bubble-text{
+      font-size: 0.95rem;
+      color: #ddd;
+      line-height: 1.35;
+      white-space: pre-wrap;
+    }
+    .bubble-hint{
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+  </style>
+</head>
+
+<body>
+  <!-- 1. HERO -->
+  <section id="hero">
+    <img src="./avatar_hero.jpg" alt="Hero fonas" class="hero-bg" data-media-type="image" />
+    <div class="hero-overlay"></div>
+    <div class="hero-content reveal">
+      <h1>Avataro kūrimo procesas</h1>
+      <p>Nuo idėjos iki kalbančio avataro: nuotrauka → audio → video</p>
+      <a href="#avatar-video" class="btn">Pradėti</a>
+    </div>
+  </section>
+
+  <!-- 2. VIDEO -->
+  <section id="avatar-video" class="reveal">
+    <h2>Avataras kalba tema</h2>
+    <div class="video-container">
+      <div class="video-player">
+        <video controls data-media-type="video">
+          <source src="./avatar.mp4" type="video/mp4" />
+        </video>
+      </div>
+
+      <div class="video-info">
+        <div class="info-card">
+          <h3>Tema: DI pritaikymas darbui</h3>
+
+          <!-- >>> ADDED: id="spokenText" -->
+          <p id="spokenText">
+            Šiame trumpame pristatyme avataras aptaria, kaip dirbtinis intelektas gali automatizuoti rutinines užduotis, padidinti produktyvumą ir padėti analizuoti duomenis iš šmaikščiosios sutrumpintos vizijos.
+          </p>
+        </div>
+        <a href="#timeline" class="btn btn-outline">Rodyti užkulisius</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. TEXT VARIANTS -->
+  <section id="text-variants" class="reveal">
+    <h2>Teksto variantai</h2>
+    <div class="accordion" id="accordion-container"></div>
+  </section>
+
+  <!-- 4. GALLERY -->
+  <section id="gallery" class="reveal">
+    <h2>Pasirinkau avatarą iš 4 variantų</h2>
+    <p class="gallery-text">Sugeneravau kelis variantus ir išsirinkau tinkamiausią.</p>
+    <div class="gallery-grid" id="gallery-container"></div>
+  </section>
+
+  <div class="lightbox" id="lightbox">
+    <span class="lightbox-close" id="lightbox-close">&times;</span>
+    <img src="" alt="Padidintas avataras" id="lightbox-img" />
+  </div>
+
+  <!-- 5. TIMELINE -->
+  <section id="timeline" class="reveal">
+    <h2>Proceso eiga</h2>
+    <div class="timeline-container">
+      <div class="progress-bar">
+        <div class="progress-fill" id="progress-fill"></div>
+      </div>
+
+      <div class="timeline-steps" id="timeline-steps">
+        <div class="timeline-step active" id="step-1">
+          <div class="step-media">
+            <img src="./avatar_final.png" alt="Galutinis avataras" data-media-type="image" />
+          </div>
+          <div class="step-info">
+            <h3>1. Nuotrauka</h3>
+            <p>Sukurta per ChatGPT/Gemini</p>
+          </div>
+        </div>
+
+        <div class="timeline-step" id="step-2">
+          <div class="step-media">
+            <audio controls data-media-type="audio">
+              <source src="./voice.mp3" type="audio/mpeg" />
+            </audio>
+          </div>
+          <div class="step-info">
+            <h3>2. Audio</h3>
+            <p>Įgarsinta per ElevenLabs</p>
+          </div>
+        </div>
+
+        <div class="timeline-step" id="step-3">
+          <div class="step-media">
+            <video controls data-media-type="video">
+              <source src="./avatar.mp4" type="video/mp4" />
+            </video>
+          </div>
+          <div class="step-info">
+            <h3>3. Video</h3>
+            <p>Sukurta per HeyGen su subtitrais</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="timeline-controls">
+        <span class="step-indicator" id="step-indicator">1 / 3</span>
+        <button class="btn" id="next-step-btn">Kitas žingsnis</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. BEHIND THE SCENES -->
+  <section id="behind-the-scenes" class="reveal">
+    <h2>Užkulisiai / Kaip dariau</h2>
+    <ul class="tools-list">
+      <li><div class="tool-name">ChatGPT/Gemini</div><div>Tekstų rašymas ir prompt'ų generavimas nuotraukai.</div></li>
+      <li><div class="tool-name">ElevenLabs</div><div>Teksto pavertimas natūraliai skambančiu žmogaus balsu (Text-to-Speech).</div></li>
+      <li><div class="tool-name">HeyGen</div><div>Nuotraukos animavimas ir sinchronizavimas su sugeneruotu garso takeliu.</div></li>
+      <li><div class="tool-name">Cursor</div><div>Kodo rašymas ir šios vieno puslapio svetainės kūrimas.</div></li>
+      <li><div class="tool-name">GitHub Pages</div><div>Svetainės patalpinimas viešoje erdvėje naudojant statinius failus.</div></li>
+    </ul>
+  </section>
+
+  <!-- >>> ADDED: paaiškinimas apačioje -->
+  <section id="floating-help" class="reveal">
+    <h2>Kaip veikia slankiojantis avataras</h2>
+    <div class="info-card" style="max-width: 900px; margin: 0 auto;">
+      <p><b>1)</b> Apačioje dešinėje esantis avataras visada lieka matomas slenkant puslapį.</p>
+      <p><b>2)</b> Jį galima <b>pertempti pele</b> (ar pirštu telefone) į bet kurią ekrano vietą.</p>
+      <p><b>3)</b> Paspaudus avatarą (arba paspaudus teksto aprašymą prie video), paleidžiamas <b>voice.mp3</b> ir parodomas burbuliukas su tekstu.</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>Sukurta: Aistė &copy; <span id="current-year"></span></p>
+  </footer>
+
+  <!-- >>> ADDED: floating avatar widget (FINAL = avatar_choice_4.png) -->
+  <div id="floatingAvatar" class="floating-avatar" role="button" aria-label="Kalbantis avataras">
+    <img id="floatingAvatarImg" src="./avatar_choice_4.png" alt="Final avataras" draggable="false" />
+    <div id="floatingBubble" class="floating-bubble" aria-hidden="true">
+      <button id="bubbleClose" class="bubble-close" type="button" aria-label="Uždaryti">×</button>
+      <div class="bubble-title">Aš sakau:</div>
+      <div id="bubbleText" class="bubble-text"></div>
+      <div id="bubbleHint" class="bubble-hint"></div>
+    </div>
+  </div>
+
+  <script>
+    // ====== 1) FINAL nustatymai ======
+    const FINAL_TEXT_VARIANT = 3;     // final tekstas (Variant 3)
+    const FINAL_GALLERY_CHOICE = 4;   // final avataras = 4 (pagal tavo žinutę)
+
+    // ====== 2) Placeholder logic (be assets/) ======
+    function handleMediaErrors() {
+      const mediaElements = document.querySelectorAll('img[data-media-type], video[data-media-type], audio[data-media-type]');
+
+      mediaElements.forEach(media => {
+        const type = media.getAttribute('data-media-type');
+        let src = media.src;
+
+        if (!src && media.querySelector('source')) {
+          src = media.querySelector('source').src;
+        }
+
+        const replaceWithPlaceholder = () => {
+          const wrapper = document.createElement('div');
+          wrapper.className = 'placeholder-box';
+
+          const filename = src ? src.split('/').pop() : 'failas';
+          wrapper.innerText = `Nerastas ${type} failas: ${filename}\nĮkelk jį į tą patį aplanką kaip index.html`;
+
+          media.parentNode.insertBefore(wrapper, media);
+          media.style.display = 'none';
+        };
+
+        if (type === 'image') {
+          media.addEventListener('error', replaceWithPlaceholder);
+        } else {
+          const sources = media.querySelectorAll('source');
+          sources.forEach(source => source.addEventListener('error', replaceWithPlaceholder));
+          media.addEventListener('error', replaceWithPlaceholder);
+        }
+      });
+    }
+
+    // ====== 3) Tekstų variantai (accordion) ======
+    const texts = [
+      "Šiandienos byla: kas pavogė darbo dieną. Įtariamieji: ponas „copy–paste“, panelė „tik dar vienas laiškas“ ir jų bosas „padaryk greitai, bet tobulai“. DI – mano partneris: per kelias minutes parašo juodraščius, sutrumpina tekstus ir apibendrina chaosą, kurį žmonės vadina „susitikimo santrauka“. Bet turiu įspėjimą: jei paklausi miglotai, DI atsakys taip užtikrintai, kad net tu pradėsi abejoti… ar čia tu dirbi, ar jis. Todėl taisyklė paprasta: duok kontekstą, klausk tiksliai ir patikrink. Byla uždaryta. Kava – išgelbėta.",
+      "Sveiki. Aš – Debug detektyvas. Mano byla šiandien: kur dingsta darbo laikas? Įtariamasis numeris vienas – pasikartojančios užduotys: laiškai, santraukos, planai, tekstų perrašymai. Čia DI puikiai dirba kaip asistentas – sutrumpina laiką nuo „valandos“ iki „kelių minučių“. Įtariamasis numeris du – klaidos ir paini logika. DI gali paaiškinti, kur užstrigai, pasiūlyti sprendimų ir net pateikti pavyzdį. Bet turiu įspėjimą: DI kartais kalba labai užtikrintai… net kai neteisus. Todėl taisyklė paprasta: duok kontekstą, užduok aiškų klausimą ir patikrink faktus. Byla baigta.",
+      "Debug detektyvas čia. Kas pavogė laiką? „copy–paste“ ir „dar vienas laiškas“. DI per minutes sutrumpina tekstus ir chaosą. Tik klausk tiksliai — kitaip jis labai užtikrintas… bet gali spėti. Kava išgerta.",
+      "Aš – Debug detektyvas. Šiandienos byla: kur dingsta darbo diena. Radau pėdsakus: susirašinėjimai, pasikartojantys tekstai ir dokumentai, kurie „tuoj bus baigti“ jau trečią savaitę. DI man padeda: parašo juodraštį, apibendrina chaosą ir pasiūlo variantus. Bet jei paklausi miglotai, gausi atsakymą miglotą. O migla — ne įrodymas. Išvada: aiškus klausimas + patikra = DI supergalia."
+    ];
+
+    function initAccordion() {
+      const container = document.getElementById('accordion-container');
+
+      texts.forEach((text, index) => {
+        const variantNum = index + 1;
+        const isFinal = variantNum === FINAL_TEXT_VARIANT;
+
+        const item = document.createElement('div');
+        item.className = 'accordion-item';
+
+        item.innerHTML = `
+          <div class="accordion-header">
+            <h4>Variant ${variantNum} ${isFinal ? '<span class="badge">Final</span>' : ''}</h4>
+            <span>+</span>
+          </div>
+          <div class="accordion-content">
+            <div class="accordion-body">
+              <button class="copy-btn" onclick="copyText(this)">Copy</button>
+              <p class="text-content">${text}</p>
+            </div>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+
+      const headers = document.querySelectorAll('.accordion-header');
+      headers.forEach(header => {
+        header.addEventListener('click', function() {
+          const content = this.nextElementSibling;
+          const icon = this.querySelector('span:last-child');
+
+          if (content.style.maxHeight) {
+            content.style.maxHeight = null;
+            icon.innerText = '+';
+          } else {
+            document.querySelectorAll('.accordion-content').forEach(c => c.style.maxHeight = null);
+            document.querySelectorAll('.accordion-header span:last-child').forEach(i => i.innerText = '+');
+
+            content.style.maxHeight = content.scrollHeight + 'px';
+            icon.innerText = '-';
+          }
+        });
+      });
+    }
+
+    window.copyText = function(btn) {
+      const text = btn.nextElementSibling.innerText;
+      const textArea = document.createElement("textarea");
+      textArea.value = text;
+      document.body.appendChild(textArea);
+      textArea.select();
+
+      try {
+        document.execCommand('copy');
+        const original = btn.innerText;
+        btn.innerText = 'Copied!';
+        btn.style.background = 'var(--accent)';
+        btn.style.color = '#000';
+        setTimeout(() => {
+          btn.innerText = original;
+          btn.style.background = '#333';
+          btn.style.color = '#fff';
+        }, 1500);
+      } catch (err) {
+        console.error('Kopijavimas nepavyko', err);
+      }
+      document.body.removeChild(textArea);
+    };
+
+    // ====== 4) Galerija (png ir be folders) ======
+    function initGallery() {
+      const container = document.getElementById('gallery-container');
+
+      for (let i = 1; i <= 4; i++) {
+        const isFinal = i === FINAL_GALLERY_CHOICE;
+        const div = document.createElement('div');
+        div.className = 'gallery-item';
+
+        if (isFinal) {
+          const badge = document.createElement('div');
+          badge.className = 'final-choice-badge';
+          badge.innerText = 'Final choice';
+          div.appendChild(badge);
+        }
+
+        const img = document.createElement('img');
+        img.src = `./avatar_choice_${i}.png`;
+        img.alt = `Avatar variantas ${i}`;
+        img.setAttribute('data-media-type', 'image');
+
+        div.appendChild(img);
+        container.appendChild(div);
+
+        div.addEventListener('click', () => {
+          if (img.style.display !== 'none') openLightbox(img.src);
+        });
+      }
+    }
+
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    const lightboxClose = document.getElementById('lightbox-close');
+
+    function openLightbox(src) {
+      lightboxImg.src = src;
+      lightbox.classList.add('active');
+    }
+
+    lightboxClose.addEventListener('click', () => lightbox.classList.remove('active'));
+    lightbox.addEventListener('click', (e) => { if (e.target === lightbox) lightbox.classList.remove('active'); });
+
+    // ====== 5) Timeline ======
+    let currentStep = 1;
+    const totalSteps = 3;
+
+    document.getElementById('next-step-btn').addEventListener('click', () => {
+      document.getElementById(`step-${currentStep}`).classList.remove('active');
+      currentStep = currentStep < totalSteps ? currentStep + 1 : 1;
+      document.getElementById(`step-${currentStep}`).classList.add('active');
+      document.getElementById('step-indicator').innerText = `${currentStep} / ${totalSteps}`;
+      document.getElementById('progress-fill').style.width = `${(currentStep / totalSteps) * 100}%`;
+    });
+
+    // ====== 6) Scroll reveal + smooth scroll ======
+    function initScrollAnimations() {
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+      }, { threshold: 0.1 });
+
+      document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+    }
+
+    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+      anchor.addEventListener('click', function (e) {
+        e.preventDefault();
+        document.querySelector(this.getAttribute('href')).scrollIntoView({ behavior: 'smooth' });
+      });
+    });
+
+    // >>> ADDED: Floating avatar JS (drag + audio + bubble)
+    (function(){
+      const widget = document.getElementById('floatingAvatar');
+      const bubble = document.getElementById('floatingBubble');
+      const bubbleText = document.getElementById('bubbleText');
+      const bubbleHint = document.getElementById('bubbleHint');
+      const closeBtn = document.getElementById('bubbleClose');
+
+      // audio: naudojam voice.mp3 (tame pačiame aplanke)
+      let audioEl = new Audio('./voice.mp3');
+
+      function getSpokenText(){
+        const el = document.getElementById('spokenText');
+        return el ? el.innerText.trim() : 'Tema: DI pritaikymas darbui';
+      }
+
+      function showBubble(text, hint=''){
+        bubbleText.textContent = text || '';
+        bubbleHint.textContent = hint || '';
+        bubble.classList.add('show');
+        bubble.setAttribute('aria-hidden', 'false');
+
+        clearTimeout(window.__bubbleTimer);
+        window.__bubbleTimer = setTimeout(()=> {
+          bubble.classList.remove('show');
+          bubble.setAttribute('aria-hidden', 'true');
+        }, 6500);
+      }
+
+      async function playAudio(){
+        try{
+          audioEl.currentTime = 0;
+          await audioEl.play();
+          return true;
+        } catch(e){
+          return false;
+        }
+      }
+
+      async function speak(){
+        const text = getSpokenText();
+        const ok = await playAudio();
+        if (ok) showBubble(text, 'Groja voice.mp3');
+        else showBubble(text, 'Jei negirdisi – paspausk dar kartą (naršyklė gali blokuoti pirmą paleidimą).');
+      }
+
+      // click ant floating avatar paleidžia kalbą
+      widget.addEventListener('click', ()=>{
+        if (widget.dataset.dragging === '1') return; // jei ką tik tempta
+        speak();
+      });
+
+      // click ant teksto kortelėje paleidžia tą patį
+      document.getElementById('spokenText')?.addEventListener('click', ()=> speak());
+
+      closeBtn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        bubble.classList.remove('show');
+        bubble.setAttribute('aria-hidden', 'true');
+      });
+
+      // Drag (mouse + touch) su pointer events
+      let startX=0, startY=0, startLeft=0, startTop=0, dragging=false;
+
+      function ensureLeftTop(){
+        const rect = widget.getBoundingClientRect();
+        widget.style.left = rect.left + 'px';
+        widget.style.top = rect.top + 'px';
+        widget.style.right = 'auto';
+        widget.style.bottom = 'auto';
+      }
+
+      widget.addEventListener('pointerdown', (ev)=>{
+        dragging = false;
+        widget.dataset.dragging = '0';
+        widget.setPointerCapture(ev.pointerId);
+        ensureLeftTop();
+
+        const rect = widget.getBoundingClientRect();
+        startX = ev.clientX;
+        startY = ev.clientY;
+        startLeft = rect.left;
+        startTop = rect.top;
+      });
+
+      widget.addEventListener('pointermove', (ev)=>{
+        if (!widget.hasPointerCapture(ev.pointerId)) return;
+
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+
+        if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+          dragging = true;
+          widget.dataset.dragging = '1';
+        }
+        if (!dragging) return;
+
+        const newLeft = Math.min(Math.max(startLeft + dx, 8), window.innerWidth - widget.offsetWidth - 8);
+        const newTop  = Math.min(Math.max(startTop + dy, 8), window.innerHeight - widget.offsetHeight - 8);
+
+        widget.style.left = newLeft + 'px';
+        widget.style.top = newTop + 'px';
+      });
+
+      widget.addEventListener('pointerup', (ev)=>{
+        if (widget.hasPointerCapture(ev.pointerId)) widget.releasePointerCapture(ev.pointerId);
+        if (dragging) setTimeout(()=> widget.dataset.dragging = '0', 60);
+      });
+    })();
+
+    // INIT
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('current-year').innerText = new Date().getFullYear();
+      initAccordion();
+      initGallery();
+      handleMediaErrors();
+      initScrollAnimations();
+    });
+  </script>
+</body>
+</html>
